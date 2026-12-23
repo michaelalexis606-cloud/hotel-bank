@@ -32,14 +32,14 @@
       <h3>Νέο Παιχνίδι (Τράπεζα)</h3>
       <input id="hostName" placeholder="Το όνομά σου">
       <input id="startMoney" type="number" value="12000" placeholder="Αρχικό ποσό (π.χ. 12000)">
-      <button onclick="createGame()">Δημιουργία Δωματίου</button>
+      <button id="btnCreate">Δημιουργία Δωματίου</button>
     </div>
 
     <div class="card">
       <h3>Σύνδεση σε Παιχνίδι</h3>
       <input id="joinCode" type="number" placeholder="Κωδικός Δωματίου (4 ψηφία)">
       <input id="guestName" placeholder="Το όνομά σου">
-      <button class="sec" onclick="joinGame()">Είσοδος</button>
+      <button id="btnJoin" class="sec">Είσοδος</button>
     </div>
   </div>
 
@@ -57,14 +57,14 @@
       <h3>💸 Πληρωμή</h3>
       <select id="payTarget"></select>
       <input id="payAmount" type="number" placeholder="Ποσό">
-      <button onclick="sendMoney()">Αποστολή Χρημάτων</button>
+      <button id="btnSend">Αποστολή Χρημάτων</button>
     </div>
 
     <div id="bankPanel" class="card hidden" style="border: 1px solid #f5c518;">
       <h3 style="color:#f5c518;">🏦 Πάνελ Τράπεζας</h3>
       <select id="bankTarget"></select>
       <input id="bankAmount" type="number" placeholder="Ποσό από Τράπεζα">
-      <button class="green" onclick="bankGive()">Δώσε Χρήματα σε Παίκτη</button>
+      <button id="btnBankGive" class="green">Δώσε Χρήματα σε Παίκτη</button>
     </div>
 
     <div class="card">
@@ -78,12 +78,13 @@
   import { initializeApp } from "https://gstatic.com";
   import { getDatabase, ref, set, get, update, push, onValue } from "https://gstatic.com";
 
+  const pId = "hotel-bank-530bd";
   const firebaseConfig = {
     apiKey: "AIzaSyAODs_x8I2PI47HCWbxTtYmsoPwJOd_WnE",
-    authDomain: "https://firebaseapp.com",
-    databaseURL: "https://firebasedatabase.app",
-    projectId: "hotel-bank-530bd",
-    storageBucket: "hotel-bank-530bd.firebasestorage.app",
+    authDomain: pId + ".firebaseapp.com",
+    databaseURL: "https://" + pId + "-default-rtdb.europe-west1.firebasedatabase.app",
+    projectId: pId,
+    storageBucket: pId + ".firebasestorage.app",
     messagingSenderId: "7433338644",
     appId: "1:7433338644:web:34a65bdd6beafca7228c01"
   };
@@ -97,7 +98,7 @@
   let isBank = false;
   let currentData = null;
 
-  window.createGame = async () => {
+  document.getElementById("btnCreate").onclick = async () => {
     try {
       const name = document.getElementById("hostName").value.trim();
       const startMoney = Number(document.getElementById("startMoney").value);
@@ -120,11 +121,11 @@
 
       startListening();
     } catch (e) {
-      alert("Σφάλμα: " + e.message);
+      alert("Σφάλμα Firebase: " + e.message);
     }
   };
 
-  window.joinGame = async () => {
+  document.getElementById("btnJoin").onclick = async () => {
     try {
       const code = document.getElementById("joinCode").value.trim();
       const name = document.getElementById("guestName").value.trim();
@@ -151,7 +152,7 @@
 
       startListening();
     } catch (e) {
-      alert("Σφάλμα: " + e.message);
+      alert("Σφάλμα Firebase: " + e.message);
     }
   };
 
@@ -195,7 +196,7 @@
     logsDiv.innerHTML = logsArr.map(l => `<div>${l}</div>`).join("");
   }
 
-  window.sendMoney = async () => {
+  document.getElementById("btnSend").onclick = async () => {
     const target = document.getElementById("payTarget").value;
     const amount = Number(document.getElementById("payAmount").value);
     if (amount <= 0) return alert("Βάλε έγκυρο ποσό!");
@@ -217,7 +218,7 @@
     document.getElementById("payAmount").value = "";
   };
 
-  window.bankGive = async () => {
+  document.getElementById("btnBankGive").onclick = async () => {
     const target = document.getElementById("bankTarget").value;
     const amount = Number(document.getElementById("bankAmount").value);
     if (amount <= 0) return alert("Βάλε έγκυρο ποσό!");

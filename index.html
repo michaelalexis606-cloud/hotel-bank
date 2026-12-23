@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hotel Bank</title>
+<style>
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+  body { background: #121212; color: #fff; margin: 0; padding: 16px; display: flex; justify-content: center; }
+  .app { width: 100%; max-width: 420px; }
+  h1 { text-align: center; color: #f5c518; margin-bottom: 20px; font-size: 28px; }
+  .card { background: #1e1e1e; border-radius: 14px; padding: 18px; margin-bottom: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.4); }
+  input, select, button { width: 100%; padding: 12px; margin-top: 10px; border-radius: 10px; border: none; font-size: 16px; }
+  input, select { background: #2c2c2c; color: #fff; border: 1px solid #444; }
+  button { background: #f5c518; color: #000; font-weight: bold; cursor: pointer; }
+  button.sec { background: #333; color: #fff; }
+  button.green { background: #2e7d32; color: #fff; }
+  button.red { background: #c62828; color: #fff; }
+  .balance { font-size: 36px; font-weight: bold; color: #4caf50; text-align: center; margin: 10px 0; }
+  .player-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #333; }
+  .log { font-size: 13px; color: #bbb; max-height: 150px; overflow-y: auto; }
+  .log div { padding: 4px 0; border-bottom: 1px solid #2a2a2a; }
+  .hidden { display: none; }
+  .badge { background: #f5c518; color: #000; padding: 2px 8px; border-radius: 6px; font-size: 12px; font-weight: bold; }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>🏨 HOTEL BANK</h1>
+
+  <!-- ΟΘΟΝΗ ΕΙΣΟΔΟΥ -->
+  <div id="lobby">
+    <div class="card">
+      <h3>Νέο Παιχνίδι (Τράπεζα)</h3>
+      <input id="hostName" placeholder="Το όνομά σου">
+      <input id="startMoney" type="number" value="12000" placeholder="Αρχικό ποσό (π.χ. 12000)">
+      <button onclick="createGame()">Δημιουργία Δωματίου</button>
+    </div>
+
+    <div class="card">
+      <h3>Σύνδεση σε Παιχνίδι</h3>
+      <input id="joinCode" type="number" placeholder="Κωδικός Δωματίου (4 ψηφία)">
+      <input id="guestName" placeholder="Το όνομά σου">
+      <button class="sec" onclick="joinGame()">Είσοδος</button>
+    </div>
+  </div>
+
+  <!-- ΟΘΟΝΗ ΠΑΙΧΝΙΔΙΟΥ -->
+  <div id="game" class="hidden">
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span>Δωμάτιο: <strong id="displayRoom" style="color:#f5c518; font-size:20px;"></strong></span>
+        <span id="roleBadge" class="badge"></span>
+      </div>
+      <div class="balance" id="myBalance">0 €</div>
+      <div id="playersList"></div>
+    </div>
+
+    <!-- ΣΥΝΑΛΛΑΓΕΣ ΠΑΙΚΤΗ -->
+    <div class="card">
+      <h3>💸 Πληρωμή</h3>
+      <select id="payTarget"></select>
+      <input id="payAmount" type="number" placeholder="Ποσό">
+      <button onclick="sendMoney()">Αποστολή Χρημάτων</button>
+    </div>
+
+    <!-- ΜΟΝΟ ΓΙΑ ΤΡΑΠΕΖΑ -->
+    <div id="bankPanel" class="card hidden" style="border: 1px solid #f5c518;">
+      <h3 style="color:#f5c518;">🏦 Πάνελ Τράπεζας</h3>
+      <select id="bankTarget"></select>
+      <input id="bankAmount" type="number" placeholder="Ποσό από Τράπεζα">
+      <button class="green" onclick="bankGive()">Δώσε Χρήματα σε Παίκτη</button>
+    </div>
+
+    <!-- ΙΣΤΟΡΙΚΟ -->
+    <div class="card">
+      <h4>📜 Ιστορικό Συναλλαγών</h4>
+      <div id="logs" class="log"></div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+  import { initializeApp } from "https://gstatic.com";
+  import { getDatabase, ref, set, get, update, push, onValue } from "https://gstatic.com";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyAOds_x8I2PI47HCWbxTtYmsoPwJ0d_WnE",
+    authDomain: "https://firebaseapp.com",
+    databaseURL: "https://firebasedatabase.app",
+    projectId: "hotel-bank-530bd",
+    storageBucket: "hotel-bank-530bd.firebasestorage.app",
+    messagingSenderId: "7433338644",
+    appId: "1:7433338644:web:34a65bdd6beafca7228c01"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getDatabase(app);
+
+  let roomCode = "";
+  let myId = "";
+  let myName = "";
+  let isBank = false;
+  let currentData = null;
+
+  window.createGame = async () => {
+    const name = document.getElementById("hostName").value.trim();
+    const startMoney = Number(document.getElementById("startMoney").value);
+    if (!name || startMoney <= 0) return alert("Συμπλήρωσε όνομα και ποσό!");
+
+    roomCode = Math.floor(1000 + Math.random() * 9000).toString();
+    myId = "p_" + Date.now();
+    myName = name;
+    isBank = true;
+
+    await set(ref(db, "rooms/" + roomCode), {
+      startMoney: startMoney,
+      players: {
+        [myId]: { name: myName, balance: startMoney, isBank: true }
+      },
+      logs: {
+        init: `🏦 Η Τράπεζα (${myName}) άνοιξε το δωμάτιο με αρχικό ποσό ${startMoney}€`
+      }
+    });
+
+    startListening();
+  };
+
+  window.joinGame = async () => {
+    const code = document.getElementById("joinCode").value.trim();
+    const name = document.getElementById("guestName").value.trim();
+    if (!code || !name) return alert("Βάλε κωδικό και όνομα!");
+
+    const snap = await get(ref(db, "rooms/" + code));
+    if (!snap.exists()) return alert("Το δωμάτιο δεν βρέθηκε!");
+
+    const data = snap.val();
+    const players = data.players || {};
+    if (Object.keys(players).length >= 4) return alert("Το δωμάτιο είναι γεμάτο (έως 4 παίκτες)!");
+
+    roomCode = code;
+    myId = "p_" + Date.now();
+    myName = name;
+    isBank = false;
+
+    await update(ref(db, `rooms/${roomCode}/players/${myId}`), {
+      name: myName,
+      balance: data.startMoney,
+      isBank: false
+    });
+    await push(ref(db, `rooms/${roomCode}/logs`), `👤 Ο/Η ${myName} μπήκε στο παιχνίδι (${data.startMoney}€)`);
+
+    startListening();
+  };
+
+  function startListening() {
+    document.getElementById("lobby").classList.add("hidden");
+    document.getElementById("game").classList.remove("hidden");
+    document.getElementById("displayRoom").innerText = roomCode;
+    document.getElementById("roleBadge").innerText = isBank ? "🏦 ΤΡΑΠΕΖΑ" : "👤 ΠΑΙΚΤΗΣ";
+    if (isBank) document.getElementById("bankPanel").classList.remove("hidden");
+
+    onValue(ref(db, "rooms/" + roomCode), (snap) => {
+      currentData = snap.val();
+      if (!currentData) return;
+      renderUI();
+    });
+  }
+
+  function renderUI() {
+    const players = currentData.players || {};
+    const me = players[myId];
+    if (me) document.getElementById("myBalance").innerText = me.balance.toLocaleString() + " €";
+
+    const listDiv = document.getElementById("playersList");
+    const paySelect = document.getElementById("payTarget");
+    const bankSelect = document.getElementById("bankTarget");
+
+    listDiv.innerHTML = "";
+    paySelect.innerHTML = `<option value="BANK">🏦 Προς Τράπεζα</option>`;
+    bankSelect.innerHTML = "";
+
+    Object.entries(players).forEach(([id, p]) => {
+      listDiv.innerHTML += `<div class="player-row"><span>${p.name} ${p.isBank ? "🏦" : ""}</span><strong>${p.balance.toLocaleString()} €</strong></div>`;
+      if (id !== myId) {
+        paySelect.innerHTML += `<option value="${id}">👤 Προς ${p.name}</option>`;
+      }
+      bankSelect.innerHTML += `<option value="${id}">👤 Στον/Στην ${p.name}</option>`;
+    });
+
+    const logsDiv = document.getElementById("logs");
+    const logsArr = Object.values(currentData.logs || {}).reverse();
+    logsDiv.innerHTML = logsArr.map(l => `<div>${l}</div>`).join("");
+  }
+
+  window.sendMoney = async () => {
+    const target = document.getElementById("payTarget").value;
+    const amount = Number(document.getElementById("payAmount").value);
+    if (amount <= 0) return alert("Βάλε έγκυρο ποσό!");
+
+    const players = currentData.players;
+    if (players[myId].balance < amount) return alert("Δεν έχεις αρκετά χρήματα!");
+
+    const updates = {};
+    updates[`rooms/${roomCode}/players/${myId}/balance`] = players[myId].balance - amount;
+
+    if (target === "BANK") {
+      await update(ref(db), updates);
+      await push(ref(db, `rooms/${roomCode}/logs`), `💸 ${myName} πλήρωσε ${amount}€ στην Τράπεζα`);
+    } else {
+      updates[`rooms/${roomCode}/players/${target}/balance`] = players[target].balance + amount;
+      await update(ref(db), updates);
+      await push(ref(db, `rooms/${roomCode}/logs`), `🤝 ${myName} έστειλε ${amount}€ στον/στην ${players[target].name}`);
+    }
+    document.getElementById("payAmount").value = "";
+  };
+
+  window.bankGive = async () => {
+    const target = document.getElementById("bankTarget").value;
+    const amount = Number(document.getElementById("bankAmount").value);
+    if (amount <= 0) return alert("Βάλε έγκυρο ποσό!");
+
+    const players = currentData.players;
+    await update(ref(db, `rooms/${roomCode}/players/${target}`), {
+      balance: players[target].balance + amount
+    });
+    await push(ref(db, `rooms/${roomCode}/logs`), `🏦 Η Τράπεζα έδωσε ${amount}€ στον/στην ${players[target].name}`);
+    document.getElementById("bankAmount").value = "";
+  };
+</script>
+</body>
+</html>

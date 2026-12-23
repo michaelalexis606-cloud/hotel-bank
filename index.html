@@ -15,7 +15,6 @@
   button { background: #f5c518; color: #000; font-weight: bold; cursor: pointer; }
   button.sec { background: #333; color: #fff; }
   button.green { background: #2e7d32; color: #fff; }
-  button.red { background: #c62828; color: #fff; }
   .balance { font-size: 36px; font-weight: bold; color: #4caf50; text-align: center; margin: 10px 0; }
   .player-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #333; }
   .log { font-size: 13px; color: #bbb; max-height: 150px; overflow-y: auto; }
@@ -28,7 +27,6 @@
 <div class="app">
   <h1>🏨 HOTEL BANK</h1>
 
-  <!-- ΟΘΟΝΗ ΕΙΣΟΔΟΥ -->
   <div id="lobby">
     <div class="card">
       <h3>Νέο Παιχνίδι (Τράπεζα)</h3>
@@ -45,7 +43,6 @@
     </div>
   </div>
 
-  <!-- ΟΘΟΝΗ ΠΑΙΧΝΙΔΙΟΥ -->
   <div id="game" class="hidden">
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center;">
@@ -56,7 +53,6 @@
       <div id="playersList"></div>
     </div>
 
-    <!-- ΣΥΝΑΛΛΑΓΕΣ ΠΑΙΚΤΗ -->
     <div class="card">
       <h3>💸 Πληρωμή</h3>
       <select id="payTarget"></select>
@@ -64,7 +60,6 @@
       <button onclick="sendMoney()">Αποστολή Χρημάτων</button>
     </div>
 
-    <!-- ΜΟΝΟ ΓΙΑ ΤΡΑΠΕΖΑ -->
     <div id="bankPanel" class="card hidden" style="border: 1px solid #f5c518;">
       <h3 style="color:#f5c518;">🏦 Πάνελ Τράπεζας</h3>
       <select id="bankTarget"></select>
@@ -72,7 +67,6 @@
       <button class="green" onclick="bankGive()">Δώσε Χρήματα σε Παίκτη</button>
     </div>
 
-    <!-- ΙΣΤΟΡΙΚΟ -->
     <div class="card">
       <h4>📜 Ιστορικό Συναλλαγών</h4>
       <div id="logs" class="log"></div>
@@ -85,7 +79,7 @@
   import { getDatabase, ref, set, get, update, push, onValue } from "https://gstatic.com";
 
   const firebaseConfig = {
-    apiKey: "AIzaSyAOds_x8I2PI47HCWbxTtYmsoPwJ0d_WnE",
+    apiKey: "AIzaSyAODs_x8I2PI47HCWbxTtYmsoPwJOd_WnE",
     authDomain: "https://firebaseapp.com",
     databaseURL: "https://firebasedatabase.app",
     projectId: "hotel-bank-530bd",
@@ -104,53 +98,61 @@
   let currentData = null;
 
   window.createGame = async () => {
-    const name = document.getElementById("hostName").value.trim();
-    const startMoney = Number(document.getElementById("startMoney").value);
-    if (!name || startMoney <= 0) return alert("Συμπλήρωσε όνομα και ποσό!");
+    try {
+      const name = document.getElementById("hostName").value.trim();
+      const startMoney = Number(document.getElementById("startMoney").value);
+      if (!name || startMoney <= 0) return alert("Συμπλήρωσε όνομα και ποσό!");
 
-    roomCode = Math.floor(1000 + Math.random() * 9000).toString();
-    myId = "p_" + Date.now();
-    myName = name;
-    isBank = true;
+      roomCode = Math.floor(1000 + Math.random() * 9000).toString();
+      myId = "p_" + Date.now();
+      myName = name;
+      isBank = true;
 
-    await set(ref(db, "rooms/" + roomCode), {
-      startMoney: startMoney,
-      players: {
-        [myId]: { name: myName, balance: startMoney, isBank: true }
-      },
-      logs: {
-        init: `🏦 Η Τράπεζα (${myName}) άνοιξε το δωμάτιο με αρχικό ποσό ${startMoney}€`
-      }
-    });
+      await set(ref(db, "rooms/" + roomCode), {
+        startMoney: startMoney,
+        players: {
+          [myId]: { name: myName, balance: startMoney, isBank: true }
+        },
+        logs: {
+          init: `🏦 Η Τράπεζα (${myName}) άνοιξε το δωμάτιο με αρχικό ποσό ${startMoney}€`
+        }
+      });
 
-    startListening();
+      startListening();
+    } catch (e) {
+      alert("Σφάλμα: " + e.message);
+    }
   };
 
   window.joinGame = async () => {
-    const code = document.getElementById("joinCode").value.trim();
-    const name = document.getElementById("guestName").value.trim();
-    if (!code || !name) return alert("Βάλε κωδικό και όνομα!");
+    try {
+      const code = document.getElementById("joinCode").value.trim();
+      const name = document.getElementById("guestName").value.trim();
+      if (!code || !name) return alert("Βάλε κωδικό και όνομα!");
 
-    const snap = await get(ref(db, "rooms/" + code));
-    if (!snap.exists()) return alert("Το δωμάτιο δεν βρέθηκε!");
+      const snap = await get(ref(db, "rooms/" + code));
+      if (!snap.exists()) return alert("Το δωμάτιο δεν βρέθηκε!");
 
-    const data = snap.val();
-    const players = data.players || {};
-    if (Object.keys(players).length >= 4) return alert("Το δωμάτιο είναι γεμάτο (έως 4 παίκτες)!");
+      const data = snap.val();
+      const players = data.players || {};
+      if (Object.keys(players).length >= 4) return alert("Το δωμάτιο είναι γεμάτο (έως 4 παίκτες)!");
 
-    roomCode = code;
-    myId = "p_" + Date.now();
-    myName = name;
-    isBank = false;
+      roomCode = code;
+      myId = "p_" + Date.now();
+      myName = name;
+      isBank = false;
 
-    await update(ref(db, `rooms/${roomCode}/players/${myId}`), {
-      name: myName,
-      balance: data.startMoney,
-      isBank: false
-    });
-    await push(ref(db, `rooms/${roomCode}/logs`), `👤 Ο/Η ${myName} μπήκε στο παιχνίδι (${data.startMoney}€)`);
+      await update(ref(db, `rooms/${roomCode}/players/${myId}`), {
+        name: myName,
+        balance: data.startMoney,
+        isBank: false
+      });
+      await push(ref(db, `rooms/${roomCode}/logs`), `👤 Ο/Η ${myName} μπήκε στο παιχνίδι (${data.startMoney}€)`);
 
-    startListening();
+      startListening();
+    } catch (e) {
+      alert("Σφάλμα: " + e.message);
+    }
   };
 
   function startListening() {
